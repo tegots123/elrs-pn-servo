@@ -1,0 +1,109 @@
+ 203335 ms  TX FF FF 01 04 8A 00 04 6C  no reply (0 bytes heard)
+ 203635 ms  TX FF FF 01 04 8A 00 04 6C  no reply (0 bytes heard)
+ 203935 ms  TX FF FF 01 04 8A 00 04 6C  no reply (0 bytes heard)
+ 204235 ms  TX FF FF 01 04 8A 00 04 6C  no reply (0 bytes heard)
+ 204535 ms  TX FF FF 01 04 8A 00 04 6C  no reply (0 bytes heard)
+ 204835 ms  TX FF FF 01 04 8A 00 04 6C  no reply (0 bytes heard)
+ 205135 ms  TX FF FF 01 04 8A 00 04 6C  no reply (0 bytes heard)
+ 205435 ms  TX FF FF 01 04 8A 00 04 6C  no reply (0 bytes heard)
+ 205735 ms  TX FF FF 01 04 8A 00 04 6C  no reply (0 bytes heard)
+ 206035 ms  TX FF FF 01 04 8A 00 04 6C  no reply (0 bytes heard)
+ 206335 ms  TX FF FF 01 04 8A 00 04 6C  no reply (0 bytes heard)
+ 206635 ms  TX FF FF 01 04 8A 00 04 6C  no reply (0 bytes heard)
+ 206935 ms  TX FF FF 01 04 8A 00 04 6C  no reply (0 bytes heard)
+ 207235 ms  TX FF FF 01 04 8A 00 04 6C  no reply (0 bytes heard)
+
+>>> stop
+drive od, mode stopped, first 1400 ms, period 300 ms, pre 5 ms, listen hiz, idle low, power off, 18/687 answered
+
+>>> stop
+drive od, mode stopped, first 1400 ms, period 300 ms, pre 5 ms, listen hiz, idle low, power off, 18/687 answered
+
+>>> scope frame
+scope: waiting for a request (line high > 2 ms)...
+--- scope: 8000 samples every 10 us ---
+   start_ms   len_ms   volts
+     0.000    3.000   3.27
+     3.000    0.100   0.22
+     3.100    1.040   3.27
+     4.140    0.100   0.21
+     4.240    0.010   2.88
+     4.250    1.040   3.27
+     5.290    0.100   0.21
+     5.390    0.100   3.27
+     5.490    0.730   0.22
+     6.220    0.210   3.26
+     6.430    0.310   0.21
+     6.740    0.010   2.79
+     6.750    0.100   3.27
+     6.850    0.520   0.22
+     7.370    0.210   3.27
+     7.580    0.210   0.21
+     7.790    0.100   3.27
+     7.890    0.100   0.22
+     7.990    0.010   2.75
+     8.000    0.100   3.27
+     8.100    0.310   0.21
+     8.410    0.310   3.27
+     8.720    0.940   0.22
+     9.660    0.210   3.27
+     9.870    0.310   0.22
+    10.180    0.110   3.27
+    10.290    0.520   0.21
+    10.810    0.210   3.27
+    11.020    0.310   0.21
+    11.330    0.210   3.27
+    11.540    0.100   0.22
+    11.640    0.210   3.27
+    11.850    0.100   0.21
+    11.950    0.370   3.27
+    12.320    0.100   2.11
+    12.420    1.040   3.27
+    13.460    0.110   2.11
+    13.570    1.040   3.27
+    14.610    0.100   2.11
+    14.710    0.010   2.99
+    14.720    0.100   3.27
+    14.820    0.730   2.11
+    15.550    0.210   3.27
+    15.760    0.210   2.11
+    15.970    0.200   3.27
+    16.170    0.520   2.11
+    16.690    0.210   3.26
+    16.900    0.940   2.11
+    17.840    0.210   3.27
+    18.050    0.100   2.11
+    18.150    0.010   2.95
+    18.160    0.200   3.27
+    18.360    0.630   2.11
+    18.990    0.210   3.27
+    19.200    0.100   2.11
+    19.300    0.210   3.27
+    19.510    0.620   2.11
+    20.130    0.210   3.26
+    20.340    0.210   2.11
+    20.550    0.110   3.27
+    20.660    0.200   2.11
+    20.860    0.010   2.96
+    20.870    0.100   3.28
+    20.970    0.310   2.10
+    21.280    0.210   3.27
+    21.490    0.100   2.11
+    21.590    0.010   2.94
+    21.600    0.100   3.27
+    21.700    0.730   2.11
+    22.430    0.210   3.27
+    22.640    0.100   2.11
+    22.740    0.520   3.27
+    23.260    0.110   2.11
+    23.370   56.630   3.27
+--- end ---
+drive od, mode stopped, first 1400 ms, period 300 ms, pre 5 ms, listen hiz, idle low, power off, 18/687 answered
+
+>>> scope frame
+scope: waiting for a request (line high > 2 ms)...
+--- scope: 8000 samples every 10 us ---
+   start_ms   len_ms   volts
+     0.000   80.000   3.27
+--- end ---
+drive od, mode stopped, first 1400 ms, period 300 ms, pre 5 ms, listen hiz, idle low, power off, 18/687 answered
