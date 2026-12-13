@@ -204,7 +204,6 @@ static void startRead(bool verify)
     tries = 0;
     requestVersion();
 }
-#endif
 
 static void beginWrite()
 {
@@ -219,6 +218,7 @@ static void beginWrite()
     step = ST_WRITE2_WAIT;         // then the name/date block, like the PN software
     stepStart = millis();
 }
+#endif
 
 static bool startJob(Job j)
 {
