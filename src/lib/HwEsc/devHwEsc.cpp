@@ -18,6 +18,12 @@ extern "C" {
 }
 #include "HwEscWire.h"
 #define HWESC_SUPPORTED 1
+#elif defined(PLATFORM_ESP32)
+#include <Arduino.h>
+#include "elrs_eeprom.h"
+#include "esp_system.h"
+#include "HwEscWire.h"
+#define HWESC_SUPPORTED 1
 #else
 #define HWESC_SUPPORTED 0
 #endif
@@ -419,6 +425,14 @@ static void noteLastReset()
         snprintf(bootMessage, sizeof(bootMessage), "WDT %08x", (unsigned)ri->epc1);
     else if (ri->reason == REASON_WDT_RST)
         snprintf(bootMessage, sizeof(bootMessage), "HW WDT");
+    else
+        return;
+#elif defined(PLATFORM_ESP32)
+    const esp_reset_reason_t r = esp_reset_reason();
+    if (r == ESP_RST_PANIC)
+        snprintf(bootMessage, sizeof(bootMessage), "PANIC");
+    else if (r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT)
+        snprintf(bootMessage, sizeof(bootMessage), "WDT");
     else
         return;
 #endif
