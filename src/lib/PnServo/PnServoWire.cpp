@@ -1,11 +1,43 @@
 #include "targets.h"
 
-#if defined(TARGET_RX) && defined(PLATFORM_ESP8266)
+#if defined(TARGET_RX) && (defined(PLATFORM_ESP8266) || defined(PLATFORM_ESP32))
 
 #include "PnServoWire.h"
 #include "EdgeUart.h"
 #include "PnServoProtocol.h"
 #include <Arduino.h>
+
+// ---- platform layer: cycle counter, open-drain pin, interrupts off ----
+#if defined(PLATFORM_ESP8266)
+#define WIRE_MAX_PIN 15
+static inline uint32_t IRAM_ATTR ccount()
+{
+    uint32_t now;
+    __asm__ __volatile__("rsr %0, ccount" : "=a"(now));
+    return now;
+}
+#define PIN_ENABLE_SET(m) (GPES = (m))
+#define PIN_ENABLE_CLR(m) (GPEC = (m))
+#define PIN_LATCH_LOW(m) (GPOC = (m))
+#define PIN_READ(m) (GPI & (m))
+#define IRQ_SAVE_OFF() const uint32_t irqSaved = xt_rsil(15)
+#define IRQ_RESTORE() xt_wsr_ps(irqSaved)
+#else // ESP32 family (C3 / S3 / classic): pins below 32 only
+#include "soc/gpio_reg.h"
+#include "hal/cpu_hal.h"
+#if CONFIG_IDF_TARGET_ESP32C3
+#include "soc/usb_serial_jtag_reg.h"
+#endif
+#define WIRE_MAX_PIN 31
+static inline uint32_t IRAM_ATTR ccount() { return cpu_hal_get_cycle_count(); }
+#define PIN_ENABLE_SET(m) REG_WRITE(GPIO_ENABLE_W1TS_REG, (m))
+#define PIN_ENABLE_CLR(m) REG_WRITE(GPIO_ENABLE_W1TC_REG, (m))
+#define PIN_LATCH_LOW(m) REG_WRITE(GPIO_OUT_W1TC_REG, (m))
+#define PIN_READ(m) (REG_READ(GPIO_IN_REG) & (m))
+static portMUX_TYPE wireMux = portMUX_INITIALIZER_UNLOCKED;
+#define IRQ_SAVE_OFF() portENTER_CRITICAL(&wireMux)
+#define IRQ_RESTORE() portEXIT_CRITICAL(&wireMux)
+#endif
 
 // TX: bit-banged with interrupts off one byte at a time (~1 ms at 9600).
 // The line is driven OPEN-DRAIN, like the PN programmer: a 0 pulls it low, a 1
@@ -34,20 +66,19 @@ static uint8_t rxBuf[96];
 static size_t rxLen;
 static bool decoded;
 
-static inline uint32_t IRAM_ATTR cycles() { return ESP.getCycleCount(); }
+static inline uint32_t IRAM_ATTR cycles() { return ccount(); }
 // Output latch stays low; only the output enable is switched
-static inline void IRAM_ATTR odLow() { GPES = pinMask; }
-static inline void IRAM_ATTR odRelease() { GPEC = pinMask; }
+static inline void IRAM_ATTR odLow() { PIN_ENABLE_SET(pinMask); }
+static inline void IRAM_ATTR odRelease() { PIN_ENABLE_CLR(pinMask); }
 
 // Runs from IRAM and calls nothing in flash (flash may be busy saving config)
 static void IRAM_ATTR edgeIsr()
 {
-    uint32_t now;
-    __asm__ __volatile__("rsr %0, ccount" : "=a"(now));
+    const uint32_t now = ccount();
     const size_t n = edgeCount;
     if (n < MAX_EDGES)
     {
-        edges[n] = (now & ~1u) | ((GPI & pinMask) ? 1u : 0u);
+        edges[n] = (now & ~1u) | (PIN_READ(pinMask) ? 1u : 0u);
         edgeCount = n + 1;
     }
     lastEdge = now;
@@ -64,7 +95,7 @@ static void stopListening()
 static void driveLow()
 {
     pinMode(wirePin, OUTPUT);
-    GPOC = pinMask;
+    PIN_LATCH_LOW(pinMask);
     if (!lineLow)
         lowSinceMs = millis();
     lineLow = true;
@@ -80,11 +111,20 @@ void idle()
 
 bool begin(int8_t pin)
 {
-    if (pin < 0 || pin > 15)
+    if (pin < 0 || pin > WIRE_MAX_PIN)
         return false;
     end();
     wirePin = pin;
     pinMask = 1UL << pin;
+#if defined(PLATFORM_ESP32) && CONFIG_IDF_TARGET_ESP32C3
+    // GPIO18/19 are the USB pins: switch the USB PHY and its D+ pull-up off,
+    // or the pull-up would hold the line high and hide the servo's reply
+    if (pin == 18 || pin == 19)
+    {
+        CLEAR_PERI_REG_MASK(USB_SERIAL_JTAG_CONF0_REG, USB_SERIAL_JTAG_DP_PULLUP);
+        CLEAR_PERI_REG_MASK(USB_SERIAL_JTAG_CONF0_REG, USB_SERIAL_JTAG_USB_PAD_ENABLE);
+    }
+#endif
     cyclesPerBit = ESP.getCpuFreqMHz() * 1000000UL / PnServo::BAUD;
     lineLow = false;
     driveLow();
@@ -98,7 +138,7 @@ void end()
         return;
     stopListening();
     pinMode(wirePin, OUTPUT);
-    GPOC = pinMask;
+    PIN_LATCH_LOW(pinMask);
     wirePin = -1;
 }
 
@@ -116,7 +156,7 @@ void send(const uint8_t *data, size_t len)
     lineLow = false;
     // Preamble: release (no internal pull-up/down), the servo pulls the line high
     pinMode(wirePin, INPUT);
-    GPOC = pinMask;
+    PIN_LATCH_LOW(pinMask);
     odRelease();
     delayMicroseconds(PnServo::PREAMBLE_US);
 
@@ -124,7 +164,7 @@ void send(const uint8_t *data, size_t len)
     for (size_t i = 0; i < len; i++)
     {
         uint8_t v = data[i];
-        const uint32_t saved = xt_rsil(15);
+        IRQ_SAVE_OFF();
         uint32_t t = cycles();
         odLow(); // start bit
         t += bit;
@@ -142,7 +182,7 @@ void send(const uint8_t *data, size_t len)
         odRelease(); // stop bit
         t += bit;
         while ((int32_t)(cycles() - t) < 0) {}
-        xt_wsr_ps(saved);
+        IRQ_RESTORE();
         // Second stop bit (interrupts on): the PN programmer sends 11 bit times per byte
         t += bit;
         while ((int32_t)(cycles() - t) < 0) {}

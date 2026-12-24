@@ -10,7 +10,7 @@
 #include "devServoOutput.h"
 #include "logging.h"
 
-#if defined(PLATFORM_ESP8266)
+#if defined(PLATFORM_ESP8266) || defined(PLATFORM_ESP32)
 #include "PnServoWire.h"
 #include "elrs_eeprom.h"
 #define PNSERVO_SUPPORTED 1
