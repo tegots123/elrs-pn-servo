@@ -44,7 +44,15 @@ pin). That's fine, as long as there's no strong resistor to 3.3 V.
 | Matek R24-P | 4–9 V | 25 × 13 mm, 5 outputs |
 | BETAFPV ELRS Micro PWM | 5–9 V | |
 
-ESP32 or ESP32-C3 receivers are **not supported** by this code (ESP8266-only bit-bang).
+## ESP32-C3 receivers
+
+| Receiver | PN servo | Notes |
+|---|---|---|
+| **BETAFPV P4** | ✅ **read + write** (tested) | Use CH3 or CH4. CH1/CH2 are GPIO18/19, the chip's USB pins; the firmware turns the USB pull-up off, but they're less certain. |
+| BETAFPV P6 | untested | Same chip and firmware target as the P4 |
+
+The P4's outputs don't load the line the way the ER3C-i's ~500 Ω pull-ups do, so
+the servo's weak reply reaches a clean low.
 
 ## Ways to read on an ER3C-i anyway
 

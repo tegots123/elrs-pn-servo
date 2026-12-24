@@ -10,6 +10,8 @@ car can both be set up from the radio.
 - **PN Servo** folder in the normal ExpressLRS Lua script.
 - Hobbywing ESC: HW ESC tool script, Lua folder and WiFi page `/hwesc`.
 - Futaba SR output option.
+- **New: ESP32-C3 receivers.** Tested on the **BETAFPV P4**, where the PN servo
+  **reads and writes** (full programmer, no dongle).
 
 > Not affiliated with PN Racing, Hobbywing or the ExpressLRS team. Use at your own
 > risk. Keep a stock firmware file for your receiver.
@@ -24,8 +26,18 @@ How the PN protocol works is explained in
 | | Requirement |
 |---|---|
 | **Servo** | PN Racing programmable servo board **500804C V4**. Developed on ID `500833`, firmware V031201. |
-| **Receiver** | ExpressLRS 2.4 GHz **PWM receiver with an ESP8285/ESP8266** (the code is ESP8266-only). Tested: **RadioMaster ER3C-i** (write-only, see below). Same firmware target: HappyModel EPW6, Matek R24-P6/R24-P, BETAFPV Micro PWM. Whether they can also *read* depends on their output pull-ups. |
+| **Receiver** | ExpressLRS 2.4 GHz **PWM receiver with an ESP8285/ESP8266 or an ESP32-C3**. Tested: **BETAFPV P4** (ESP32-C3): PN servo **read + write** ✅. **RadioMaster ER3C-i** (ESP8285): PN servo write-only, see below. Other receivers on the same firmware targets (HappyModel EPW6, Matek R24-P6/R24-P, BETAFPV Micro PWM, BETAFPV P6) should work too; whether they can *read* depends on their output pull-ups. |
 | **Radio** | EdgeTX with an ExpressLRS **4.x** TX module (developed on a RadioMaster MT12) |
+
+## Receivers at a glance
+
+| | BETAFPV P4 (ESP32-C3) | RadioMaster ER3C-i (ESP8285) |
+|---|---|---|
+| PN servo write | ✅ | ✅ |
+| PN servo read | ✅ | ❌ (output pull-ups, see below) |
+| Hobbywing ESC read/write | ported, being tested | ✅ |
+| Which output | servo on **CH3 or CH4** (CH1/CH2 are the chip's USB pins) | any |
+| Notes | ESC programming uses UART1: leave **Serial1 protocol Off** | |
 
 ## ⚠️ The big limitation: reading depends on the receiver hardware
 
@@ -65,7 +77,7 @@ writes fine on the same outputs.
 3. Select **Program Mode**, then **power-cycle the car**. The servo output gets no
    pulses, so the servo stays still and listens for programming.
 4. About 1.4 s after power-up, the receiver asks the servo for its settings:
-   - a receiver that can read shows **Servo read OK** with the servo's real values;
+   - a receiver that can read (BETAFPV P4) shows **Servo read OK** with the servo's real values;
    - a write-only receiver (ER3C-i) shows **No answer: saved values**.
 5. Change the settings, then select **Write** and confirm. You can press Write right
    away; it doesn't wait for the read to finish.
@@ -80,9 +92,13 @@ If you set the servo's input mode to **Futaba SR**, also turn **Futaba SR** on f
 that output in *Output Mapping*, and the other way round.
 
 ### Tips
-- Set the **throttle output's failsafe to "No Pulses"**. Every saved receiver
-  setting briefly triggers failsafe, and a 1500 µs failsafe can twitch the car into
-  reverse.
+- **Failsafe:** this fork makes every output fail safe to neutral (1500 µs) on a
+  fresh config, and the output set as **ESC Output** never fails safe below
+  1000 µs. Upstream ExpressLRS puts CH3 at 880 µs (plane throttle), which a car
+  ESC takes as full brake/reverse: you'd see a short throttle pulse whenever the
+  link pauses, e.g. after saving an output setting. A receiver that already has a
+  saved config keeps its old values, so set ESC Output, or set the failsafe once
+  with the throttle at neutral.
 - Edit *Output Mapping* on the receiver's WiFi page (`http://10.0.0.1`). The radio
   Lua loads its field list once.
 - Program Mode is shared with the Hobbywing ESC and lasts for one power-up.
@@ -109,18 +125,19 @@ ID `500833`. Change it to yours.
 | Path | What it does |
 |---|---|
 | `src/lib/PnServo/PnServoProtocol.h` | Frames, checksum, the 59-byte settings map (`getSetting`/`setSetting`) |
-| `src/lib/PnServo/PnServoWire.*` | 9600 8N2 on a PWM pin. **TX is open-drain** (pull low / release, `GPES`/`GPEC` on the ESP8266). The pin is held low between requests, with a 5 ms high preamble before each frame. **RX** uses a GPIO interrupt that only stores edge timestamps; `EdgeUart.h` decodes them into bytes later, so interrupts are never held off while receiving. |
+| `src/lib/PnServo/PnServoWire.*` | 9600 8N2 on a PWM pin. **TX is open-drain** (pull low / release: `GPES`/`GPEC` on the ESP8266, the GPIO enable registers on the ESP32). On the ESP32-C3, GPIO18/19 get the USB PHY and its D+ pull-up switched off first. The pin is held low between requests, with a 5 ms high preamble before each frame. **RX** uses a GPIO interrupt that only stores edge timestamps; `EdgeUart.h` decodes them into bytes later, so interrupts are never held off while receiving. |
 | `src/lib/PnServo/devPnServo.*` | State machine: boot wait (1.4 s) → version poll → read block (retries every 300 ms, for up to 2.5 s) → idle. Write = settings block → 125 ms → name/date block → read-back (skipped if the servo never answered). Last-known block stored in the receiver's EEPROM at offset 880 (`PNB1` + 59 bytes + checksum). |
 | `src/lib/rx-crsf/RXParameters.cpp` | The *PN Servo* Lua folder and the hidden **PN Raw** field: state, output, program mode and all 16 settings as one hex string, so the tool script loads in one request |
 | `src/lua/PN Servo.lua` | Radio tool script. It finds *PN Raw* from the field count and edits fields by id. |
 | `src/lib/CONFIG/config.*` | `RequestCommit()`: data written into the EEPROM buffer (PN block, ESC backup) is saved by ELRS's own safe commit, with the radio paused. A direct `Commit()` while the link is running corrupted the config and reset the output mapping. |
-| `src/lib/HwEsc/…` | Hobbywing ESC programming (see elrs-hobbywing-esc) |
+| `src/lib/HwEsc/…` | Hobbywing ESC programming (see elrs-hobbywing-esc). On the ESP32, TX is bit-banged open-drain and RX uses the UART1 hardware routed to the same pin through the GPIO matrix (its own echoed bytes are skipped). Program mode now works on every platform. |
+| `src/lib/ServoOutput/devServoOutput.cpp`, `src/lib/CONFIG/config.cpp` | Car-safe failsafe (neutral default, ESC output never below 1000 µs) |
 
 ## Build your own firmware
 
-See **[BUILD.md](BUILD.md)**. It's the same as the ESC fork: ExpressLRS Configurator
-→ **Local** source → *RadioMaster ER3C-i 2.4GHz PWM RX* (or your ESP8285 PWM
-receiver) → binding phrase → Build & Flash.
+See **[BUILD.md](BUILD.md)**. ExpressLRS Configurator → **Git fork** or **Local**
+source → *BETAFPV P4 2.4G RX* or *RadioMaster ER3C-i 2.4GHz PWM RX* (or your
+ESP8285 / ESP32-C3 PWM receiver) → binding phrase → Build & Flash.
 
 ## Evidence
 
@@ -135,6 +152,7 @@ receiver) → binding phrase → Build & Flash.
 | Tag | Changes |
 |---|---|
 | `esc-pn-servo-v1` | PN servo write (and read where the hardware allows), PN Servo tool script, safe config commit; includes Hobbywing ESC v1.4 features with the backup fix |
+| `esc-pn-servo-v2` | ESP32-C3 receivers (BETAFPV P4: PN servo read + write confirmed), Hobbywing ESC ported to ESP32, program mode on all platforms, car-safe failsafe defaults |
 
 ## Ideas / future work
 - **Read through a different input:** wire the servo signal to an ESP pin without a

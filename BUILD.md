@@ -4,6 +4,8 @@
 
 1. Install **ExpressLRS Configurator** from the ExpressLRS GitHub releases page.
 2. Get the source:
+   - Easiest: in the Configurator choose **Git fork**, repository
+     `tegots123/elrs-pn-servo`, branch `pn-servo`. No download needed.
    - From this GitHub repo: **Code → Download ZIP**, and unzip it.
    - Or from the patch: clone ExpressLRS, run `git checkout 16ad05f`, then
      `git apply patches/elrs-esc-pn-servo-v1.patch`.
@@ -11,8 +13,9 @@
    Put it in a path **without spaces**, for example `C:\elrs-hw`.
 3. Open the Configurator:
    - **Firmware source:** **Local**, pointing at the folder that contains `src`
-   - **Device category:** *RadioMaster 2.4 GHz* (or *HappyModel 2.4 GHz*)
-   - **Device:** *RadioMaster ER3C-i 2.4GHz PWM RX* (or *HappyModel EPW6 2.4GHz PWM RX*)
+   - **Device category:** *RadioMaster 2.4 GHz* (or *HappyModel 2.4 GHz*, *BETAFPV 2.4 GHz*)
+   - **Device:** *RadioMaster ER3C-i 2.4GHz PWM RX*, *HappyModel EPW6 2.4GHz PWM RX*
+     or *BETAFPV P4 2.4G RX* (ESP32-C3)
    - **Flashing method:** WiFi (or UART with a USB-TTL adapter)
    - **Binding phrase:** the same one as your TX module
 4. Click **Build** (or **Build & Flash**).
@@ -26,7 +29,9 @@
 1. Install VS Code and the PlatformIO extension.
 2. Open the `src` folder.
 3. In the PlatformIO tab, pick the environment
-   **`Unified_ESP8285_2400_RX_via_WIFI`** → **Build**.
+   **`Unified_ESP8285_2400_RX_via_WIFI`** (ER3C-i, EPW6) or
+   **`Unified_ESP32C3_2400_RX_via_WIFI`** (BETAFPV P4/P6) → **Build**.
+   The first ESP32-C3 build downloads the ESP32 toolchain (a few hundred MB).
 4. Flash the output (`.pio/build/.../firmware.bin`) through the receiver's WiFi page.
    The receiver keeps its hardware layout and options, including the binding phrase.
 
