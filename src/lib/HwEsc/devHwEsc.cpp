@@ -427,8 +427,8 @@ static void noteLastReset()
 static bool initialize()
 {
     noteLastReset();
-#if HWESC_SUPPORTED
-    // Program mode, for this power-up only (the flag may be on any output)
+    // Program mode, for this power-up only (the flag may be on any output).
+    // Also on receivers without ESC support: the PN servo uses the same program mode.
     for (uint8_t ch = 0; ch < GPIO_PIN_PWM_OUTPUTS_COUNT; ch++)
     {
         rx_config_pwm_t pwm;
@@ -442,6 +442,7 @@ static bool initialize()
     }
     if (progMode)
         devicesTriggerEvent(EVENT_HWESC_JOB); // refresh the Lua fields (Program Mode -> Exit Prog Mode)
+#if HWESC_SUPPORTED
     escOutput = findEscOutput();
     if (!progMode || escOutput < 0)
         return true; // normal start: the ESC gets its throttle signal at once
