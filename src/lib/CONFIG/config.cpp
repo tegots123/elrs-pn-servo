@@ -1317,7 +1317,10 @@ RxConfig::SetDefaults(bool commit)
             }
 #endif
         }
-        uint16_t failsafeUs = ch == 2 ? US_CHANNEL_VALUE_EXT_MIN : US_CHANNEL_VALUE_CENTER; // ch2 is throttle, failsafe it to 880
+        // Cars (this fork): every output fails safe to neutral. Upstream puts CH3 at
+        // 880 us for planes, which a car ESC takes as full brake/reverse: it gave a
+        // throttle pulse whenever the link paused (e.g. after changing an output setting)
+        uint16_t failsafeUs = US_CHANNEL_VALUE_CENTER;
         if (ch < PWM_FAILSAFE_DEFAULTS_COUNT)
         {
             failsafeUs = constrain(PWM_FAILSAFE_DEFAULTS[ch], US_CHANNEL_VALUE_MIN, US_CHANNEL_VALUE_MAX);

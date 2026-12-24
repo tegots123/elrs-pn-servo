@@ -190,6 +190,10 @@ static void servosFailsafe()
         if (chConfig->val.failsafeMode == PWMFAILSAFE_SET_POSITION) {
             // Note: Failsafe values do not respect the inverted flag, failsafe values are absolute
             uint16_t us = chConfig->val.failsafe + US_CHANNEL_VALUE_MIN;
+            // A car ESC below 1000 us brakes/reverses hard: on the ESC output an
+            // old plane-style low failsafe (e.g. the 880 us default) means neutral
+            if (chConfig->val.hwEsc && us < 1000)
+                us = US_CHANNEL_VALUE_CENTER;
             // Always write the failsafe position even if the servo has never been started,
             // so all the servos go to their expected position
             servoWrite(ch, us);
